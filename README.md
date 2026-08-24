@@ -257,6 +257,10 @@ macOS, and glibc Linux on x64 and arm64. The
 [Node/Bun benchmark report](node/benchmark/RESULTS.md) separates the narrow
 Graphology overlap from the extra temporal, evidence, budget, and serialization
 work, and does not fake an end-to-end comparison with model-backed products.
+The Rust equal-topology context row remains the stronger whole-kernel evidence:
+0.193 ms versus 5.042 ms for `agentic-memory`, with the slower bulk-construction
+row published beside it. This npm library is a separately released Memory
+product; it does not belong to Online or MCP.
 
 ## Rust example
 
