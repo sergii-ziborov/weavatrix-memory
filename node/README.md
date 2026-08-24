@@ -57,7 +57,7 @@ See the [Node/Bun overlap report](https://github.com/Weavatrix/weavatrix-memory/
 
 ## Runtime and ownership boundary
 
-One npm package supports Node.js 18+ and Bun 1.4+. Optional native packages cover Windows, macOS, and glibc Linux on x64 and arm64. Timestamps are integer Unix microseconds and must stay inside JavaScript's safe-integer range.
+One self-contained npm package supports Node.js 18+ and Bun 1.4+ and includes the Windows, macOS, and glibc Linux binaries for x64 and arm64. No public platform-package names are created. Timestamps are integer Unix microseconds and must stay inside JavaScript's safe-integer range.
 
 Memory owns its repository, package, release evidence, and MIT license. It can be used independently of every other Weavatrix product.
 

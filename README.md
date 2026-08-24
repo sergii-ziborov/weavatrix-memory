@@ -252,8 +252,9 @@ const context = memory.compileContext({
 })
 ```
 
-One package supports Node.js 18+ and Bun 1.4+ with native targets for Windows,
-macOS, and glibc Linux on x64 and arm64. The
+The single self-contained package supports Node.js 18+ and Bun 1.4+ and carries
+native binaries for Windows, macOS, and glibc Linux on x64 and arm64 without
+creating public platform-package names. The
 [Node/Bun benchmark report](node/benchmark/RESULTS.md) separates the narrow
 Graphology overlap from the extra temporal, evidence, budget, and serialization
 work, and does not fake an end-to-end comparison with model-backed products.

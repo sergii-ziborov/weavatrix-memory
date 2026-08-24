@@ -1,6 +1,6 @@
 {
   "name": "weavatrix-memory",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Bitemporal, evidence-carrying Rust memory and bounded context for Node.js and Bun",
   "license": "MIT",
   "author": "Sergii Ziborov <sergii.ziborov@gmail.com>",
@@ -12,7 +12,7 @@
   },
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
-  "files": ["lib/", "index.js", "index.d.ts", "README.md"],
+  "files": ["lib/", "index.js", "index.d.ts", "*.node", "README.md"],
   "engines": { "node": ">=18" },
   "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
   "keywords": ["agents", "memory", "bitemporal", "provenance", "rust", "node-api", "bun"],
@@ -34,9 +34,7 @@
     "build:windows:debug": "napi build --platform --target x86_64-pc-windows-msvc",
     "test": "node --test test/memory.test.js",
     "test:bun": "bun test ./test",
-    "bench": "node benchmark/context.mjs",
-    "artifacts": "napi artifacts",
-    "prepublishOnly": "napi pre-publish -t npm"
+    "bench": "node benchmark/context.mjs"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.8.6",
