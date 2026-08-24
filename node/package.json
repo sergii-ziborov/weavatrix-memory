@@ -33,7 +33,7 @@
     "build:windows": "napi build --platform --release --target x86_64-pc-windows-msvc",
     "build:windows:debug": "napi build --platform --target x86_64-pc-windows-msvc",
     "test": "node --test test/*.test.js",
-    "test:bun": "bun test test/*.test.js",
+    "test:bun": "bun test ./test",
     "bench": "node benchmark/context.mjs",
     "artifacts": "napi artifacts",
     "prepublishOnly": "napi pre-publish -t npm"
