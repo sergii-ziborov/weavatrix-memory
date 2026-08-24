@@ -1,21 +1,55 @@
 # Node.js and Bun benchmark snapshot
 
-Measured on 2026-08-24 on Windows x64 with a 10,000-node / 9,999-edge directed chain. Both sides return the same five sorted node IDs for a depth-two neighborhood. Values are medians after two warm-up rounds and execution order alternates per round.
+This file is generated. Every number below was produced by the
+[weavatrix-benchmarks](https://github.com/Weavatrix/weavatrix-benchmarks)
+harness and copied out of its recorded run; none of it is typed by hand.
+That repository states the rules every suite obeys, including what each
+row had to prove equal before it was allowed to be timed.
 
-| Runtime | Weavatrix context | Graphology topology | Narrow-query result |
-| --- | ---: | ---: | ---: |
-| Node 24.15.0 | 0.160 ms | 0.009 ms | Graphology 17.06x faster |
-| Bun 1.4.0 | 0.188 ms | 0.028 ms | Graphology 6.71x faster |
+**Question.** How fast is compiling a bounded agent context out of bitemporal, evidence-carrying facts?
 
-This row is deliberately not presented as an equal full-product benchmark. Graphology performs only the overlapping topology query. Weavatrix additionally applies valid-time and known-time filtering, checks scope and relations, enforces a hard token budget, selects evidence-carrying facts, materializes the provenance graph and receipt, crosses Node-API, serializes JSON, and converts the public JS result to camelCase.
+**Competitor.** `graphology`
 
-There is no honest zero-network npm substitute for that complete deterministic contract among the products reviewed. LLM/embedding-backed memory systems add model quality, network, storage, and retrieval variables, so timing them as if they returned the same result would be misleading. The Rust repository separately keeps equal-topology comparisons with `agentic-memory` for the overlapping projection and context kernels.
+| Property | Value |
+| --- | --- |
+| Measured | 2026-08-24 |
+| Platform | win32 x64, 10.0.26200 |
+| CPU | Intel(R) Core(TM) Ultra 7 255U (14 logical cores) |
+| Memory | 47.5 GiB |
+| Rounds | 7 measured, after 2 warm-ups, alternating order, median reported |
+| Independent runs | 3 per suite, each in a fresh process; the table shows the median and the spread |
+| Package | weavatrix-memory 0.3.3 |
 
-Reproduce from `node/`:
+## node 24.15.0
+
+Corpus: `[{"nodes":10000,"facts":9999}]`
+
+| Contract | Parity | Weavatrix | Competitor | Result |
+| --- | --- | ---: | ---: | ---: |
+| depth-2 neighborhood node ids on a directed chain | identical sorted node ids | 0.064 ms | 0.003 ms | competitor 20.00x faster |
+
+## bun 1.3.14
+
+Corpus: `[{"nodes":10000,"facts":9999}]`
+
+| Contract | Parity | Weavatrix | Competitor | Result |
+| --- | --- | ---: | ---: | ---: |
+| depth-2 neighborhood node ids on a directed chain | identical sorted node ids | 0.066 ms | 0.007 ms | competitor 9.09x faster (7.69x–10.00x) |
+
+## Reading these rows
+
+- **depth-2 neighborhood node ids on a directed chain** — graphology measures the overlapping topology query only; Weavatrix also filters temporal validity, enforces a token budget, and materializes the bundle with provenance. A depth-2 walk on a chain reaches five nodes, so the competitor median sits at timer resolution: read this row as "graphology wins the topology-only query", not as a calibrated multiple
+
+## Reproduce
 
 ```console
-npm ci
-npm run build
-npm run bench
-bun run benchmark/context.mjs
+git clone https://github.com/Weavatrix/weavatrix-benchmarks
+cd weavatrix-benchmarks && npm ci
+node run.mjs --suite=memory
+bun run.mjs --suite=memory
+node export.mjs
 ```
+
+CPU, memory bandwidth, filesystem, antivirus, and JavaScript engine
+version all move these timings. Treat them as a reproducible snapshot of
+the environment above, not as a universal result.
