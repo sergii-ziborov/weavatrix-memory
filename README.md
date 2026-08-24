@@ -1,5 +1,12 @@
 # Weavatrix Memory
 
+[![CI](https://github.com/Weavatrix/weavatrix-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/Weavatrix/weavatrix-memory/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/weavatrix-memory.svg)](https://crates.io/crates/weavatrix-memory)
+[![docs.rs](https://docs.rs/weavatrix-memory/badge.svg)](https://docs.rs/weavatrix-memory)
+[![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Part of the [Weavatrix ecosystem](https://weavatrix.com/ecosystem): revision-aware memory and bounded context for AI agents.
+
 `weavatrix-memory` is the event-sourced temporal evidence and context-retrieval
 engine used by Weavatrix. It turns immutable code, task, decision, test,
 failure, and handoff events into small evidence-carrying graphs for a specific
