@@ -3,6 +3,7 @@
 [![CI](https://github.com/Weavatrix/weavatrix-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/Weavatrix/weavatrix-memory/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/weavatrix-memory.svg)](https://crates.io/crates/weavatrix-memory)
 [![docs.rs](https://docs.rs/weavatrix-memory/badge.svg)](https://docs.rs/weavatrix-memory)
+[![npm](https://img.shields.io/npm/v/weavatrix-memory.svg)](https://www.npmjs.com/package/weavatrix-memory)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Part of the [Weavatrix ecosystem](https://weavatrix.com/ecosystem): revision-aware memory and bounded context for AI agents.
@@ -227,7 +228,37 @@ immutable-generation contract.
 must explicitly acknowledge a delivered position, so a failed handler receives
 the same events again.
 
-## Example
+## Node.js and Bun
+
+The `weavatrix-memory` npm package keeps bitemporal projection, evidence,
+graph materialization, and budgeted context selection in Rust behind Node-API.
+It is not a JavaScript rewrite and does not require an LLM or network service:
+
+```console
+npm install weavatrix-memory
+# or: bun add weavatrix-memory
+```
+
+```js
+const { Memory } = require('weavatrix-memory')
+
+const memory = new Memory({ nodes, facts, knownAt: Date.now() * 1_000 })
+const context = memory.compileContext({
+  seeds: ['task:42'],
+  validAt: Date.now() * 1_000,
+  knownAt: Date.now() * 1_000,
+  tokenBudget: 8_000,
+  maxDepth: 2,
+})
+```
+
+One package supports Node.js 18+ and Bun 1.4+ with native targets for Windows,
+macOS, and glibc Linux on x64 and arm64. The
+[Node/Bun benchmark report](node/benchmark/RESULTS.md) separates the narrow
+Graphology overlap from the extra temporal, evidence, budget, and serialization
+work, and does not fake an end-to-end comparison with model-backed products.
+
+## Rust example
 
 ```rust
 use weavatrix_memory::{
