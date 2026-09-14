@@ -38,6 +38,7 @@ zeroize = { version = "1.9.0", default-features = false, features = ["alloc"], o
 agentic-memory = { version = "0.4.2", default-features = false }
 blazingly-json = "0.1.0"
 cqrs-es = "0.5.0"
+gag = "1.0.0"
 tokio = { version = "1.48.0", features = ["rt"] }
 
 [[bench]]
@@ -70,6 +71,11 @@ required-features = ["secure-storage"]
 [[bench]]
 name = "extraction"
 harness = false
+
+[[bench]]
+name = "retraction_history"
+harness = false
+required-features = ["json"]
 
 [[bin]]
 name = "weavatrix-memory-eval"

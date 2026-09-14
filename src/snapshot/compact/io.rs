@@ -71,14 +71,19 @@ pub(super) struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    pub(super) fn new(bytes: &'a [u8], header: &[u8]) -> Result<Self> {
-        if !bytes.starts_with(header) {
-            return Err(codec("unsupported compact snapshot header"));
+    pub(super) fn open(bytes: &'a [u8], headers: &[&[u8]]) -> Result<(Self, usize)> {
+        for (index, header) in headers.iter().enumerate() {
+            if bytes.starts_with(header) {
+                return Ok((
+                    Self {
+                        bytes,
+                        position: header.len(),
+                    },
+                    index,
+                ));
+            }
         }
-        Ok(Self {
-            bytes,
-            position: header.len(),
-        })
+        Err(codec("unsupported compact snapshot header"))
     }
 
     pub(super) fn finish(self) -> Result<()> {

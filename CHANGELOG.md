@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Retraction projection now keeps a versioned history with provenance, so a
+  later correction does not rewrite what was known at an earlier knowledge
+  cut.
+- Compact snapshots use `WMEMCB02` for retraction histories and still read
+  `WMEMCB01` single-retraction maps.
+
+### Added
+
+- `commit_journal` materializes independent stream batches onto a zero-based
+  cursor so supplied-data producers do not copy the global counter onto a new
+  run stream.
+- Retraction-history bench encodes `WMEMCB02` snapshots with two corrections
+  on each tenth fact.
+
+### Changed
+
+- Regenerated the local median benchmark tables after versioned retractions.
+- The event-store competitor harness silences `cqrs-es` `MemStore` stdout so
+  the timer measures store work, not `println`.
+
 ## [0.3.2] - 2026-07-30
 
 ### Changed

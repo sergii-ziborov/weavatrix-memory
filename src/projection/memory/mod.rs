@@ -1,16 +1,17 @@
 mod apply;
 pub(crate) mod index;
 mod parts;
+mod retraction;
 pub(crate) mod state;
 
 use crate::{
-    domain::{Evidence, MemoryFact, MemoryNode, MemoryView, MemoryViewRef},
+    domain::{MemoryFact, MemoryNode, MemoryView, MemoryViewRef},
     error::{MemoryError, Result},
     id::{EntityId, FactId},
     time::Timestamp,
 };
 use serde::{Deserialize, Serialize};
-use state::{NodeHistory, NodeRevision, Retraction, Supersession};
+use state::{NodeHistory, NodeRevision, Supersession};
 use std::collections::HashSet;
 
 pub use state::MemoryProjection;
@@ -118,9 +119,8 @@ impl MemoryProjection {
         }) {
             return false;
         }
-        !self.retractions.get(&fact.id).is_some_and(|change| {
-            change.recorded_at <= clock.known_at && change.valid_until <= clock.valid_at
-        })
+        self.known_retraction(&fact.id, clock.known_at)
+            .is_none_or(|change| change.valid_until > clock.valid_at)
     }
 
     fn insert_node(&mut self, revision: NodeRevision) -> Result<()> {
@@ -186,39 +186,6 @@ impl MemoryProjection {
             .get(id)
             .copied()
             .ok_or_else(|| MemoryError::MissingEntity { id: id.to_string() })
-    }
-
-    fn apply_retraction(
-        &mut self,
-        recorded_at: Timestamp,
-        fact_id: &FactId,
-        valid_until: Timestamp,
-        evidence: &[Evidence],
-    ) -> Result<()> {
-        let fact = self.fact(fact_id).ok_or_else(|| MemoryError::MissingFact {
-            id: fact_id.to_string(),
-        })?;
-        if valid_until <= fact.valid_from {
-            return Err(MemoryError::InvalidValue {
-                field: "retraction.valid_until",
-                reason: "must be later than the fact valid_from",
-            });
-        }
-        if evidence.is_empty() {
-            return Err(MemoryError::InvalidValue {
-                field: "retraction.evidence",
-                reason: "at least one evidence item is required",
-            });
-        }
-        evidence.iter().try_for_each(Evidence::validate)?;
-        self.retractions.insert(
-            fact_id.clone(),
-            Retraction {
-                valid_until,
-                recorded_at,
-            },
-        );
-        Ok(())
     }
 }
 

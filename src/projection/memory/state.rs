@@ -1,6 +1,7 @@
 use super::index::IdIndex;
+use super::retraction::RetractionField;
 use crate::{
-    domain::{MemoryFact, MemoryNode},
+    domain::{Evidence, MemoryFact, MemoryNode},
     error::{MemoryError, Result},
     id::{EntityId, FactId},
     time::Timestamp,
@@ -41,7 +42,13 @@ pub(crate) struct Supersession {
 pub(crate) struct Retraction {
     pub(crate) valid_until: Timestamp,
     pub(crate) recorded_at: Timestamp,
+    #[serde(default)]
+    pub(crate) position: u64,
+    #[serde(default)]
+    pub(crate) evidence: Vec<Evidence>,
 }
+
+pub(crate) type RetractionHistory = Vec<Retraction>;
 
 #[derive(Debug, Clone)]
 pub struct MemoryProjection {
@@ -53,7 +60,7 @@ pub struct MemoryProjection {
     pub(crate) incident_facts: Vec<usize>,
     pub(crate) incident_delta: HashMap<usize, Vec<usize>>,
     pub(crate) supersessions: BTreeMap<FactId, Supersession>,
-    pub(crate) retractions: BTreeMap<FactId, Retraction>,
+    pub(crate) retractions: BTreeMap<FactId, RetractionHistory>,
     pub(crate) last_global_position: Option<u64>,
 }
 
@@ -179,7 +186,7 @@ impl MemoryProjection {
                 });
             }
         }
-        for (fact_id, change) in &self.retractions {
+        for (fact_id, history) in &self.retractions {
             let fact = self
                 .fact_lookup
                 .get(fact_id)
@@ -187,11 +194,19 @@ impl MemoryProjection {
                 .ok_or_else(|| MemoryError::MissingFact {
                     id: fact_id.to_string(),
                 })?;
-            if change.valid_until <= fact.valid_from {
+            if history.is_empty() {
                 return Err(MemoryError::InvalidValue {
                     field: "projection.retractions",
-                    reason: "retraction must follow fact validity",
+                    reason: "retraction history must not be empty",
                 });
+            }
+            for change in history {
+                if change.valid_until <= fact.valid_from {
+                    return Err(MemoryError::InvalidValue {
+                        field: "projection.retractions",
+                        reason: "retraction must follow fact validity",
+                    });
+                }
             }
         }
         Ok(())
@@ -221,7 +236,7 @@ struct ProjectionRef<'a> {
     nodes: &'a [NodeHistory],
     facts: &'a [MemoryFact],
     supersessions: &'a BTreeMap<FactId, Supersession>,
-    retractions: &'a BTreeMap<FactId, Retraction>,
+    retractions: &'a BTreeMap<FactId, RetractionHistory>,
     last_global_position: Option<u64>,
 }
 
@@ -230,7 +245,7 @@ struct ProjectionData {
     nodes: Vec<NodeHistory>,
     facts: Vec<MemoryFact>,
     supersessions: BTreeMap<FactId, Supersession>,
-    retractions: BTreeMap<FactId, Retraction>,
+    retractions: BTreeMap<FactId, RetractionField>,
     last_global_position: Option<u64>,
 }
 
@@ -267,7 +282,11 @@ impl<'de> Deserialize<'de> for MemoryProjection {
             incident_facts: Vec::new(),
             incident_delta: HashMap::new(),
             supersessions: data.supersessions,
-            retractions: data.retractions,
+            retractions: data
+                .retractions
+                .into_iter()
+                .map(|(fact, field)| (fact, field.into_history()))
+                .collect(),
             last_global_position: data.last_global_position,
         };
         projection.rebuild_indexes().map_err(D::Error::custom)?;

@@ -46,6 +46,7 @@ query instead of mutating one opaque “current truth”.
 - Receipt-only append path that moves committed payloads directly into storage.
 - Optimistic concurrency with `NoStream`, `Exact`, and `Any` expectations.
 - Globally ordered cursors and independently versioned streams.
+- `commit_journal` for multi-stream supplied events without forging cursors.
 - Globally unique event identifiers.
 - Strict replay validation for cursor gaps and stream-version gaps.
 - Framed filesystem journal with table-driven CRC32C corruption detection.
@@ -57,6 +58,7 @@ query instead of mutating one opaque “current truth”.
 - Separate valid-time and known-time queries.
 - Evidence required for every memory relation and retraction.
 - Explicit supersession without deleting historical facts.
+- Versioned retraction history so later corrections keep earlier knowledge cuts.
 - Validated bulk projection with compact dual-CSR incident indexes.
 - Borrowed temporal views for zero-copy lexical and vector indexing.
 - Deterministic projection into canonical `weavatrix-graph` snapshots.
@@ -182,9 +184,10 @@ weavatrix-memory = { version = "0.3.2", features = ["secure-storage"] }
 temporary file and atomic rename. `replay_tracked` produces the exact cursor;
 `resume` rejects any gap between that cursor and the supplied event tail.
 `CompactSnapshotCodec` stores the complete replay cursor, temporal revisions,
-facts, supersessions, and retractions in a bounds-checked versioned binary
-format. Lookup and CSR indexes are derived and validated during decode rather
-than serialized redundantly.
+facts, supersessions, and versioned retraction histories in a bounds-checked
+binary format (`WMEMCB02`, with a read path for `WMEMCB01`). Lookup and CSR
+indexes are derived and validated during decode rather than serialized
+redundantly.
 
 Codec wrappers compose in encode order. Compress before encrypting:
 
@@ -444,24 +447,27 @@ one-off timings. On an Intel Core Ultra 7 255U, Windows 11, Rust 1.97.1,
 
 | Contract | Median | Throughput |
 | --- | ---: | ---: |
-| In-memory evidence append + load | 97.313 ms | 1,027,608 events/s |
-| Owned append, committed envelopes returned | 61.156 ms | 1,635,170 events/s |
-| Receipt-only owned append | 39.990 ms | 2,500,643 events/s |
-| `cqrs-es` 0.5.0 evidence append + load | 144.972 ms | 689,787 events/s |
-| CRC32C JSON append + `sync_data` | 336.196 ms | 297,445 events/s |
-| Durable reopen + index validation | 337.736 ms | 296,088 events/s |
-| Bitemporal projection replay | 91.603 ms | 1,091,667 events/s |
+| In-memory evidence append + load | 38.293 ms | 2,611,456 events/s |
+| Owned append, committed envelopes returned | 24.535 ms | 4,075,893 events/s |
+| Receipt-only owned append | 16.831 ms | 5,941,347 events/s |
+| `cqrs-es` 0.5.0 evidence append + load | 62.110 ms | 1,610,057 events/s |
+| CRC32C JSON append + `sync_data` | 187.409 ms | 533,592 events/s |
+| Durable reopen + index validation | 222.811 ms | 448,810 events/s |
+| Bitemporal projection replay | 36.807 ms | 2,716,874 events/s |
 
 The competitor workload carries the same event identifier, event type,
 occurred/recorded timestamps, and agent/session identities. Weavatrix
 additionally checks identifier uniqueness and optimistic concurrency and
-assigns a global cursor. Each side performs append followed by a cloned stream
-load. Fixtures are created outside the timed region; nine samples are measured
-after two warmups and the median is reported. Under this evidence-equivalent
-contract, Weavatrix used 32.9% less time than `cqrs-es` in this run. The owned
-and receipt-only rows expose progressively narrower return contracts and avoid
-unneeded output clones. These are
-local measurements, not universal hardware claims.
+assigns a zero-based global cursor. `cqrs-es` `MemStore` does not check
+unique IDs, does not enforce optimistic concurrency, numbers sequences from
+1, and prints on every load and commit; the harness silences that stdout so
+the timer measures store work. Each side performs append followed by a cloned
+stream load. Fixtures are created outside the timed region; nine samples are
+measured after two warmups and the median is reported. Under this
+evidence-equivalent contract, Weavatrix used 38.3% less time than `cqrs-es`
+in this run. The owned and receipt-only rows expose progressively narrower
+return contracts and avoid unneeded output clones. These are local
+measurements, not universal hardware claims.
 
 An exploratory Redis 8.8 Streams cross-check used a 512-byte payload, one
 client, Docker-local `redis-benchmark`, and AOF enabled. With
@@ -480,17 +486,21 @@ The graph-memory harness also compares against `agentic-memory` 0.4.2. At
 
 | Contract | Weavatrix | `agentic-memory` | Result |
 | --- | ---: | ---: | --- |
-| Depth-2 context, identical 13-node/33-edge output | 0.193 ms | 5.042 ms | Weavatrix 26.1x faster |
-| Validated `try_from_parts` + dual CSR | 71.076 ms | 42.191 ms | `agentic-memory` 1.68x faster |
-| Strict replay of 400,000 envelopes | 494.020 ms | n/a | Different contract |
+| Depth-2 context, identical 13-node/33-edge output | 0.167 ms | 4.822 ms | Weavatrix 28.9x faster |
+| Validated `try_from_parts` + dual CSR | 222.292 ms | 59.597 ms | `agentic-memory` 3.73x faster |
+| Strict replay of 400,000 envelopes | 476.009 ms | n/a | Different contract |
 
-The context row is output-equivalent. The bulk-construction row compares each
-crate's parts constructor, but the contracts are still not identical:
-Weavatrix validates node and fact domains, evidence, uniqueness, endpoints, and
-supersession before building both CSR directions. The harness records that
-`agentic-memory::MemoryGraph::from_parts` accepts a dangling edge. The new bulk
-path reduced the measured construction gap from 18.2x to 1.68x without dropping
-those checks; strict event replay remains a separately reported operation.
+The context row is output-equivalent. Weavatrix walks dual-CSR incidents,
+filters valid/known time, enforces a token budget, and materializes a
+provenance graph. `agentic-memory::QueryEngine::context` does an unbudgeted
+bidirectional BFS and then scans every edge to collect the subgraph; it has
+no bitemporal cut and no evidence requirement. The bulk-construction row
+compares each crate's parts constructor, but the contracts are still not
+identical: Weavatrix validates node and fact domains, evidence, uniqueness,
+endpoints, and supersession before building both CSR directions. The harness
+records that `agentic-memory::MemoryGraph::from_parts` accepts a dangling
+edge. They still win raw construction; we still refuse an invalid graph.
+Strict event replay remains a separately reported operation.
 
 The current-view path was also profiled at 100,000 nodes and 300,000 facts.
 Replacing ordered membership checks with a validated all-nodes-visible fast
@@ -498,8 +508,8 @@ path and adding a borrowed view produced:
 
 | Contract | Before | Current | Improvement |
 | --- | ---: | ---: | ---: |
-| Owned bitemporal `MemoryView` | 492.755 ms | 207.412 ms | 2.38x |
-| Borrowed `MemoryViewRef` | 492.755 ms | 10.957 ms | 45.0x |
+| Owned bitemporal `MemoryView` | 492.755 ms | 193.292 ms | 2.55x |
+| Borrowed `MemoryViewRef` | 492.755 ms | 8.738 ms | 56.4x |
 
 The owned row returns the same owned node/fact payload contract before and
 after. The borrowed row deliberately returns references and is intended for
@@ -510,12 +520,30 @@ At 10,000 nodes and 30,000 facts, the versioned compact snapshot codec measured:
 
 | Contract | Compact binary | JSON | Result |
 | --- | ---: | ---: | --- |
-| Encode | 11.647 ms | 36.878 ms | Compact 3.17x faster |
-| Decode and validate indexes | 121.508 ms | 186.702 ms | Compact 1.54x faster |
+| Encode | 4.796 ms | 19.153 ms | Compact 3.99x faster |
+| Decode and validate indexes | 57.167 ms | 75.933 ms | Compact 1.33x faster |
 | Snapshot size | 3,824,378 bytes | 9,543,533 bytes | Compact 59.9% smaller |
 
 Both decoders restore the same projection and rebuild validated lookup and CSR
-indexes. The benchmark reports nine samples after two warmups.
+indexes. Empty retraction maps keep the same compact byte count as the
+previous `WMEMCB01` fixture. The benchmark reports nine samples after two
+warmups.
+
+The retraction-history harness then records two corrections on each tenth
+fact (3,000 retracted facts, 6,000 versions) and measures `WMEMCB02`:
+
+| Contract | Median / size |
+| --- | ---: |
+| Replay with retraction events | 32.901 ms |
+| Owned view over versioned history | 12.778 ms |
+| Compact encode | 4.697 ms |
+| Compact decode and validate | 39.181 ms |
+| Compact snapshot | 3,969,715 bytes |
+| JSON snapshot | 10,177,868 bytes |
+
+Two versions on 10% of facts added 145,337 compact bytes (3.8%) versus the
+retraction-free snapshot. There is no `agentic-memory` or `cqrs-es` row:
+neither crate keeps a bitemporal retraction history.
 
 The `blazingly-json` migration was also measured against a temporary
 `serde_json` oracle in the same process, with operations interleaved on the
@@ -537,10 +565,10 @@ The copy row is the `Vec` allocation/copy baseline:
 
 | Transform | Encode | Decode | Stored bytes |
 | --- | ---: | ---: | ---: |
-| Copy only | 9.649 ms | 9.594 ms | 38,828,001 |
-| LZ4 | 32.216 ms | 27.322 ms | 5,249,623 |
-| XChaCha20-Poly1305 | 70.923 ms | 71.745 ms | 38,828,059 |
-| LZ4 then XChaCha20-Poly1305 | 51.154 ms | 37.384 ms | 5,249,681 |
+| Copy only | 9.184 ms | 9.132 ms | 38,828,001 |
+| LZ4 | 32.985 ms | 23.027 ms | 5,249,623 |
+| XChaCha20-Poly1305 | 76.600 ms | 65.802 ms | 38,828,059 |
+| LZ4 then XChaCha20-Poly1305 | 47.962 ms | 32.132 ms | 5,249,681 |
 
 For this repetitive evidence fixture, LZ4 reduced the snapshot by 86.5%.
 Authenticated encryption added 58 bytes. The combined path encrypts only the
@@ -552,8 +580,8 @@ alternated on every sample:
 
 | Projection | Snapshot bytes | Buffered load | mmap load | Result |
 | --- | ---: | ---: | ---: | --- |
-| 10,000 nodes / 30,000 facts | 3,734,384 | 67.870 ms | 65.313 ms | mmap 3.8% faster |
-| 100,000 nodes / 300,000 facts | 38,828,001 | 709.873 ms | 730.248 ms | mmap 2.9% slower |
+| 10,000 nodes / 30,000 facts | 3,734,384 | 40.545 ms | 41.115 ms | mmap 1.4% slower |
+| 100,000 nodes / 300,000 facts | 38,828,001 | 467.659 ms | 480.409 ms | mmap 2.7% slower |
 
 The mmap path removes the encoded-payload heap allocation and copy, but its
 mapping, locking, and page-fault overhead kept both cached local loads in the
@@ -567,9 +595,9 @@ and external-ID keys, then resolves 10,000 mentions:
 
 | Contract | Median | Throughput |
 | --- | ---: | ---: |
-| Catalog build, 100,000 entities | 449.895 ms | 222,274 entities/s |
-| Reused indexed linker, 10,000 mentions | 36.683 ms | 272,604 links/s |
-| Validated extraction event plan, 10,000 mentions | 69.444 ms | 144,001 mentions/s |
+| Catalog build, 100,000 entities | 156.566 ms | 638,708 entities/s |
+| Reused indexed linker, 10,000 mentions | 10.024 ms | 997,625 links/s |
+| Validated extraction event plan, 10,000 mentions | 16.840 ms | 593,820 mentions/s |
 
 Provider output and fixtures are created outside the indexed-link timing. Each
 row reports the median of nine samples after two warmups.
@@ -586,6 +614,7 @@ cargo bench --features json --bench durable
 cargo bench --bench event_store_competitors
 cargo bench --bench memory_competitors
 cargo bench --features json --bench snapshot_codecs
+cargo bench --features json --bench retraction_history
 cargo bench --features secure-storage --bench secure_storage
 cargo bench --bench extraction
 cargo run --release --all-features --bin weavatrix-memory-eval
@@ -596,7 +625,8 @@ benchmark runs two warmups and reports nine measured iterations. The durable
 benchmark reports five isolated append, reopen/index, and projection samples.
 The competitor benchmarks report nine samples after two warmups. Set
 `WEAVATRIX_BENCH_NODES` and `WEAVATRIX_BENCH_EDGES_PER_NODE` for the graph
-workload.
+workload, and `WEAVATRIX_BENCH_RETRACTION_VERSIONS` for the retraction
+history fixture.
 
 ## Status
 

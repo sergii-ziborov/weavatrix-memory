@@ -1,5 +1,6 @@
 mod domain;
 mod io;
+mod retractions;
 
 use crate::{
     codec::Codec,
@@ -9,7 +10,7 @@ use crate::{
         ProjectionSnapshot, ReplayCursor,
         memory::{
             index::IdIndex,
-            state::{MemoryProjection, NodeHistory, NodeRevision, Retraction, Supersession},
+            state::{MemoryProjection, NodeHistory, NodeRevision, Supersession},
         },
     },
     time::Timestamp,
@@ -18,23 +19,24 @@ use domain::{read_fact, read_node, write_fact, write_node};
 use io::{Reader, Writer, codec};
 use std::collections::{BTreeMap, HashMap};
 
-const HEADER: &[u8; 8] = b"WMEMCB01";
+const HEADER_V1: &[u8; 8] = b"WMEMCB01";
+const HEADER_V2: &[u8; 8] = b"WMEMCB02";
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CompactSnapshotCodec;
 
 impl Codec<ProjectionSnapshot<MemoryProjection>> for CompactSnapshotCodec {
     fn encode(&self, value: &ProjectionSnapshot<MemoryProjection>) -> Result<Vec<u8>> {
-        let mut writer = Writer::new(HEADER);
+        let mut writer = Writer::new(HEADER_V2);
         write_cursor(&mut writer, &value.cursor)?;
         write_projection(&mut writer, &value.projection)?;
         Ok(writer.finish())
     }
 
     fn decode(&self, bytes: &[u8]) -> Result<ProjectionSnapshot<MemoryProjection>> {
-        let mut reader = Reader::new(bytes, HEADER)?;
+        let (mut reader, version) = Reader::open(bytes, &[HEADER_V2, HEADER_V1])?;
         let cursor = read_cursor(&mut reader)?;
-        let projection = read_projection(&mut reader)?;
+        let projection = read_projection(&mut reader, version)?;
         reader.finish()?;
         if cursor.global_position != projection.last_global_position {
             return Err(codec("cursor and projection positions disagree"));
@@ -90,17 +92,12 @@ fn write_projection(writer: &mut Writer, projection: &MemoryProjection) -> Resul
         writer.signed(change.valid_from.as_unix_micros());
         writer.signed(change.recorded_at.as_unix_micros());
     }
-    writer.usize(projection.retractions.len())?;
-    for (fact, change) in &projection.retractions {
-        writer.string(fact.as_str())?;
-        writer.signed(change.valid_until.as_unix_micros());
-        writer.signed(change.recorded_at.as_unix_micros());
-    }
+    retractions::write(writer, &projection.retractions)?;
     writer.optional_u64(projection.last_global_position);
     Ok(())
 }
 
-fn read_projection(reader: &mut Reader<'_>) -> Result<MemoryProjection> {
+fn read_projection(reader: &mut Reader<'_>, version: usize) -> Result<MemoryProjection> {
     let node_count = reader.count()?;
     let mut nodes = Vec::with_capacity(node_count);
     for _ in 0..node_count {
@@ -112,7 +109,11 @@ fn read_projection(reader: &mut Reader<'_>) -> Result<MemoryProjection> {
         facts.push(read_fact(reader)?);
     }
     let supersessions = read_supersessions(reader)?;
-    let retractions = read_retractions(reader)?;
+    let retractions = if version == 0 {
+        retractions::read_v2(reader)?
+    } else {
+        retractions::read_v1(reader)?
+    };
     let last_global_position = reader.optional_u64()?;
     let mut projection = MemoryProjection {
         nodes,
@@ -175,18 +176,5 @@ fn read_supersessions(reader: &mut Reader<'_>) -> Result<BTreeMap<FactId, Supers
     Ok(changes)
 }
 
-fn read_retractions(reader: &mut Reader<'_>) -> Result<BTreeMap<FactId, Retraction>> {
-    let count = reader.count()?;
-    let mut changes = BTreeMap::new();
-    for _ in 0..count {
-        let fact = FactId::new(reader.string()?)?;
-        let change = Retraction {
-            valid_until: Timestamp::from_unix_micros(reader.signed()?),
-            recorded_at: Timestamp::from_unix_micros(reader.signed()?),
-        };
-        if changes.insert(fact, change).is_some() {
-            return Err(codec("duplicate retraction"));
-        }
-    }
-    Ok(changes)
-}
+#[cfg(test)]
+mod legacy;

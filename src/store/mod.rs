@@ -104,3 +104,29 @@ pub trait EventStore<E: Clone> {
         self.len() == 0
     }
 }
+
+/// Commits independent stream batches into one zero-based journal.
+///
+/// Global positions are assigned from the store length. Each new stream starts
+/// at version 0, so a producer must not copy the global counter onto a fresh
+/// run stream.
+///
+/// # Errors
+///
+/// Returns the same version, duplicate-event, or capacity errors as
+/// [`EventStore::append_owned`].
+pub fn commit_journal<E: Clone>(
+    batches: impl IntoIterator<Item = (StreamId, Vec<NewEvent<E>>)>,
+) -> Result<Vec<StoredEvent<E>>> {
+    let mut store = InMemoryStore::default();
+    for (stream, events) in batches {
+        if events.is_empty() {
+            continue;
+        }
+        let expected = store
+            .stream_version(&stream)
+            .map_or(ExpectedVersion::NoStream, |_| ExpectedVersion::Any);
+        store.append_owned(&stream, expected, events)?;
+    }
+    Ok(store.load_all(None, usize::MAX))
+}

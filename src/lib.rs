@@ -58,6 +58,6 @@ pub use snapshot::{
 };
 pub use store::{
     AppendReceipt, CatchUpSubscription, Durability, EventStore, ExpectedVersion, FileEventStore,
-    FileStoreOptions, InMemoryStore, RecoveryPolicy, SubscriptionCheckpoint,
+    FileStoreOptions, InMemoryStore, RecoveryPolicy, SubscriptionCheckpoint, commit_journal,
 };
 pub use time::Timestamp;

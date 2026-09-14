@@ -109,14 +109,14 @@ pub(super) fn read_fact(reader: &mut Reader<'_>) -> Result<MemoryFact> {
     })
 }
 
-fn write_evidence(writer: &mut Writer, evidence: &Evidence) -> Result<()> {
+pub(super) fn write_evidence(writer: &mut Writer, evidence: &Evidence) -> Result<()> {
     writer.string(&evidence.kind)?;
     writer.string(&evidence.source)?;
     writer.optional_string(evidence.locator.as_deref())?;
     writer.optional_string(evidence.digest.as_deref())
 }
 
-fn read_evidence(reader: &mut Reader<'_>) -> Result<Evidence> {
+pub(super) fn read_evidence(reader: &mut Reader<'_>) -> Result<Evidence> {
     Ok(Evidence {
         kind: reader.string()?,
         source: reader.string()?,

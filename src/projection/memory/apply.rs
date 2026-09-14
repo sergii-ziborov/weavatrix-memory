@@ -54,7 +54,13 @@ impl Projection<MemoryEvent> for MemoryProjection {
                 valid_until,
                 evidence,
             } => {
-                self.apply_retraction(event.metadata.recorded_at, fact_id, *valid_until, evidence)?;
+                self.apply_retraction(
+                    event.metadata.recorded_at,
+                    event.metadata.global_position,
+                    fact_id,
+                    *valid_until,
+                    evidence,
+                )?;
             }
         }
         self.last_global_position = Some(event.metadata.global_position);
@@ -92,7 +98,13 @@ impl Projection<MemoryEvent> for MemoryProjection {
                 valid_until,
                 evidence,
             } => {
-                self.apply_retraction(metadata.recorded_at, &fact_id, valid_until, &evidence)?;
+                self.apply_retraction(
+                    metadata.recorded_at,
+                    metadata.global_position,
+                    &fact_id,
+                    valid_until,
+                    &evidence,
+                )?;
             }
         }
         self.last_global_position = Some(metadata.global_position);

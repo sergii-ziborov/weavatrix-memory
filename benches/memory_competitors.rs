@@ -104,7 +104,9 @@ fn main() {
         "context_output weavatrix={our_nodes}/{our_edges} agentic_memory={their_nodes}/{their_edges}"
     );
     println!(
-        "contract_probe agentic_memory_accepts_dangling_edge={}",
+        "contract_probe agentic_memory_accepts_dangling_edge={} \
+         context=weavatrix_csr_budgeted_bitemporal vs agentic_bfs_all_edges \
+         from_parts=weavatrix_validates_endpoints vs agentic_rebuilds_indexes",
         agentic_accepts_dangling_edge()
     );
 }

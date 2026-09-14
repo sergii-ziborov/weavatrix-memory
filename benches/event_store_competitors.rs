@@ -62,12 +62,14 @@ fn main() {
         let store = MemStore::<BenchAggregate>::default();
         let events = cqrs_events.clone();
         let started = Instant::now();
-        runtime.block_on(async {
-            let context = store.load_aggregate("benchmark").await.unwrap();
-            store.commit(events, context, HashMap::new()).await.unwrap();
-            black_box(store.load_events("benchmark").await.unwrap());
+        let cqrs_elapsed = with_silenced_stdout(|| {
+            runtime.block_on(async {
+                let context = store.load_aggregate("benchmark").await.unwrap();
+                store.commit(events, context, HashMap::new()).await.unwrap();
+                black_box(store.load_events("benchmark").await.unwrap());
+            });
+            started.elapsed()
         });
-        let cqrs_elapsed = started.elapsed();
         if iteration >= 2 {
             weavatrix_samples.push(weavatrix_elapsed);
             owned_append_samples.push(owned_append_elapsed);
@@ -95,6 +97,16 @@ fn main() {
         count,
         median(&mut cqrs_samples),
     );
+    println!(
+        "contract_probe cqrs_es=MemStore.load_aggregate+commit+load_events \
+         stdout_silenced=true unique_ids=unchecked optimistic_concurrency=unchecked \
+         global_cursor=absent stream_version_zero=no"
+    );
+}
+
+fn with_silenced_stdout<T>(operation: impl FnOnce() -> T) -> T {
+    let _quiet = gag::Gag::stdout().expect("redirect cqrs-es MemStore println away from the timer");
+    operation()
 }
 
 fn weavatrix_fixture(count: usize) -> Vec<NewEvent<BenchPayload>> {
