@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-09-15
+
 ### Fixed
 
 - Retraction projection now keeps a versioned history with provenance, so a

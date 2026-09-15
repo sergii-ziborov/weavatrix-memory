@@ -177,7 +177,7 @@ JSON and the public codec API remain unchanged.
 
 ```toml
 [dependencies]
-weavatrix-memory = { version = "0.3.2", features = ["secure-storage"] }
+weavatrix-memory = { version = "0.3.3", features = ["secure-storage"] }
 ```
 
 `FileSnapshotStore` writes immutable, position-named snapshots through a
