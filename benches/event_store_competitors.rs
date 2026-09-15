@@ -179,6 +179,7 @@ impl Aggregate for BenchAggregate {
     type Error = Infallible;
     type Services = ();
 
+    #[allow(unknown_lints, clippy::unused_async_trait_impl)]
     async fn handle(
         &mut self,
         _command: Self::Command,
